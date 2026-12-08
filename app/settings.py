@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     db_path: str = Field(default="data/clinic.db", min_length=1)
     log_file: str = Field(default="logs/app.jsonl", min_length=1)
     recordings_dir: str = Field(default="tests/recordings", min_length=1)
+    kb_dir: str = Field(default="kb", min_length=1)
+    rag_top_k: int = Field(default=3, ge=1, le=5)
     record_responses: bool = False
     app_version: str = ""
 

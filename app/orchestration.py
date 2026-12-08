@@ -5,10 +5,12 @@ from app.gateway import LLMGateway
 from app.models import (
     ProviderMessage,
     ProviderRequest,
+    SourceItem,
     TriageExtraction,
     UrgencyLevel,
 )
 from app.providers.base import ProviderError
+from app.rag import ClinicKnowledgeBase
 from app.settings import Settings
 from app.telemetry import get_request_id, log_event
 
@@ -18,7 +20,8 @@ PRICE_MENTION_RE = re.compile(r"\b\d+\s*(?:грн|uah|₴|гривень|гри�
 FORBIDDEN_WORDS = ("безкоштовно", "0 грн", "знижка 100%")
 URGENT_TRIGGERS = ("набряк", "розпухл", "температура 38", "температура 39", "боляче ковтати", "травма щелепи")
 
-PROMPT_PATH = Path("prompts/triage/v1.md")
+PROMPT_V2_PATH = Path("prompts/triage/v2.md")
+PROMPT_V1_PATH = Path("prompts/triage/v1.md")
 
 
 def mask_pii(text: str) -> str:
@@ -27,8 +30,10 @@ def mask_pii(text: str) -> str:
 
 
 def load_system_prompt() -> str:
-    if PROMPT_PATH.exists():
-        return PROMPT_PATH.read_text(encoding="utf-8")
+    if PROMPT_V2_PATH.exists():
+        return PROMPT_V2_PATH.read_text(encoding="utf-8")
+    if PROMPT_V1_PATH.exists():
+        return PROMPT_V1_PATH.read_text(encoding="utf-8")
     return (
         "Ти — асистент адміністратора стоматологічної клініки. "
         "Поверни JSON за схемою TriageExtraction українською мовою без вигаданих цін."
@@ -45,27 +50,30 @@ def _strip_markdown_fences(raw: str) -> str:
 
 
 class TriageOrchestrator:
-    def __init__(self, settings: Settings, gateway: LLMGateway) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        gateway: LLMGateway,
+        kb: ClinicKnowledgeBase | None = None,
+    ) -> None:
         self.settings = settings
         self.gateway = gateway
+        self.kb = kb if kb is not None else ClinicKnowledgeBase(settings.kb_dir)
 
     def _validate_three_layers(
         self,
         raw_content: str,
         sanitized_message: str,
     ) -> TriageExtraction:
-        # Шар 1: синтаксис JSON та схема Pydantic
         cleaned = _strip_markdown_fences(raw_content)
         try:
             extraction = TriageExtraction.model_validate_json(cleaned)
         except ValidationError as exc:
             raise ValueError(f"Помилка схеми JSON: {exc.errors()[0]['msg']}") from exc
 
-        # Шар 2: бізнес-логіка полів (якщо потрібне уточнення — список не може бути порожнім)
         if extraction.needs_clarification and not extraction.missing_info:
             extraction.missing_info = ["Уточніть скарги або бажану стоматологічну послугу"]
 
-        # Шар 3: антигалюцинація цін і детермінована перевірка червоних прапорців терміновості
         reply_lower = extraction.draft_reply.lower()
         if PRICE_MENTION_RE.search(extraction.draft_reply) or any(
             w in reply_lower for w in FORBIDDEN_WORDS
@@ -80,17 +88,35 @@ class TriageOrchestrator:
 
         return extraction
 
+    def _build_system_with_rag(self, sources: list[SourceItem]) -> str:
+        base_prompt = load_system_prompt()
+        if not sources:
+            return base_prompt
+        kb_lines = ["\n\n## Релевантні правила клініки (з бази знань)"]
+        for item in sources:
+            kb_lines.append(f"- [{item.doc_id}] {item.title}: {item.snippet}")
+        return base_prompt + "\n".join(kb_lines)
+
     def run_triage(
         self,
         message: str,
         preferred_date: str | None = None,
-    ) -> tuple[TriageExtraction, str]:
+    ) -> tuple[TriageExtraction, str, list[SourceItem]]:
         log_event(self.settings, layer="orchestration", event="triage_orchestration_start")
         sanitized = mask_pii(message)
         date_hint = preferred_date or "не вказано"
 
+        sources = self.kb.search(sanitized, top_k=self.settings.rag_top_k)
+        log_event(
+            self.settings,
+            layer="rag",
+            event="kb_search_done",
+            hits=len(sources),
+            doc_ids=",".join(s.doc_id for s in sources),
+        )
+
         messages = [
-            ProviderMessage(role="system", content=load_system_prompt()),
+            ProviderMessage(role="system", content=self._build_system_with_rag(sources)),
             ProviderMessage(
                 role="user",
                 content=f"Бажана дата: {date_hint}\nЗвернення:\n<<<{sanitized}>>>",
@@ -118,7 +144,7 @@ class TriageOrchestrator:
                     service_code=extraction.service_code.value,
                     urgency=extraction.urgency.value,
                 )
-                return extraction, provider_kind
+                return extraction, provider_kind, sources
             except ValueError as err:
                 last_error_reason = str(err)
                 log_event(

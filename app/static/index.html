@@ -12,6 +12,8 @@
     .card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-top: 20px; background: #f8fafc; }
     .error { border-color: #ef4444; background: #fef2f2; color: #991b1b; padding: 12px; border-radius: 6px; margin-top: 16px; }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 13px; background: #e0f2fe; color: #0369a1; }
+    .sources { margin: 12px 0; padding: 10px 12px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; font-size: 14px; }
+    .sources ul { margin: 6px 0 0; padding-left: 18px; }
     .hidden { display: none; }
   </style>
 </head>
@@ -34,6 +36,11 @@
     <p id="priceDuration"></p>
     <p id="urgencyText"></p>
 
+    <div id="sourcesBox" class="sources hidden">
+      <strong>Джерела з бази знань клініки (RAG):</strong>
+      <ul id="sourcesList"></ul>
+    </div>
+
     <label for="slotSelect">Вільні слоти у розкладі</label>
     <select id="slotSelect"></select>
 
@@ -50,6 +57,8 @@
     const confirmBtn = document.getElementById("confirmBtn");
     const errorBox = document.getElementById("errorBox");
     const resultCard = document.getElementById("resultCard");
+    const sourcesBox = document.getElementById("sourcesBox");
+    const sourcesList = document.getElementById("sourcesList");
 
     function showError(text) {
       errorBox.textContent = text;
@@ -86,6 +95,18 @@
         document.getElementById("urgencyText").textContent =
           `Терміновість: ${data.triage.urgency}`;
         document.getElementById("draftReply").value = data.draft_reply;
+
+        sourcesList.innerHTML = "";
+        if (data.sources && data.sources.length > 0) {
+          data.sources.forEach((src) => {
+            const li = document.createElement("li");
+            li.textContent = `[${src.doc_id}] ${src.title}`;
+            sourcesList.appendChild(li);
+          });
+          sourcesBox.classList.remove("hidden");
+        } else {
+          sourcesBox.classList.add("hidden");
+        }
 
         const slotSelect = document.getElementById("slotSelect");
         slotSelect.innerHTML = "";

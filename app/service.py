@@ -26,7 +26,7 @@ class TriageService:
 
     def process_triage(self, payload: TriageRequestInput) -> TriageResponse:
         log_event(self.settings, layer="service", event="process_triage_start")
-        extraction, provider_kind = self.orchestrator.run_triage(
+        extraction, provider_kind, sources = self.orchestrator.run_triage(
             message=payload.message,
             preferred_date=payload.preferred_date,
         )
@@ -66,7 +66,7 @@ class TriageService:
             ),
             pricing_and_slots=pricing_and_slots,
             draft_reply=extraction.draft_reply,
-            sources=[],
+            sources=sources,
         )
 
         self.storage.save_triage_request(response, payload.message)

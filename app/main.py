@@ -14,6 +14,7 @@ from app.models import (
 )
 from app.orchestration import TriageOrchestrator
 from app.providers.base import ProviderError
+from app.rag import ClinicKnowledgeBase
 from app.service import TriageService
 from app.settings import Settings, get_settings
 from app.storage import Storage
@@ -26,7 +27,8 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
 
     storage = Storage(settings)
     gateway = LLMGateway(settings)
-    orchestrator = TriageOrchestrator(settings, gateway)
+    kb = ClinicKnowledgeBase(settings.kb_dir)
+    orchestrator = TriageOrchestrator(settings, gateway, kb=kb)
     triage_service = TriageService(settings, storage, orchestrator)
 
     application = FastAPI(
@@ -94,7 +96,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             model=settings.llm_model,
             mode=settings.llm_provider,
             storage="ok" if storage_ok else "error",
-            extra={"rag": "not_loaded"},
+            extra={"rag": "ready" if kb.ready else "not_loaded"},
             uptime_s=int(time.monotonic() - start_time),
         )
 
