@@ -1,0 +1,7 @@
+{
+  "content": "{\"service_code\":\"HYGIENE_PRO\",\"urgency\":\"routine\",\"preferred_time_text\":\"зранку\",\"needs_clarification\":false,\"missing_info\":[],\"draft_reply\":\"Дякуємо за звернення! Для професійної гігієни порожнини рота ми можемо запропонувати вільний час зранку. Будь ласка, повідомте нам зручну дату, і ми уточнимо деталі. Якщо у вас є інші запитання, дайте знати.\"}",
+  "model": "openai/gpt-oss-20b",
+  "prompt_tokens": 1038,
+  "completion_tokens": 439,
+  "latency_ms": 930
+}

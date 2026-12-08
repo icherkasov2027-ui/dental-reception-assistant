@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     db_path: str = Field(default="data/clinic.db", min_length=1)
     log_file: str = Field(default="logs/app.jsonl", min_length=1)
     recordings_dir: str = Field(default="tests/recordings", min_length=1)
+    record_responses: bool = False
     app_version: str = ""
 
     mock_delay_ms: int = Field(default=0, ge=0)

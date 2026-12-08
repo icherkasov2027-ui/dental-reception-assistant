@@ -1,0 +1,197 @@
+{
+  "provider": "openai_compat",
+  "model": "openai/gpt-oss-20b",
+  "k": 3,
+  "total_cases": 7,
+  "pass_at_1_pct": 42.9,
+  "pass_all_k_pct": 14.3,
+  "latency_p50_ms": 636,
+  "latency_p95_ms": 970,
+  "cases": [
+    {
+      "id": "n01",
+      "kind": "normal",
+      "pass_at_1": true,
+      "pass_all_k": true,
+      "runs": [
+        {
+          "run": 1,
+          "passed": true,
+          "latency_ms": 863,
+          "service_code": "THERAPY_CONSULT",
+          "urgency": "routine",
+          "failures": []
+        },
+        {
+          "run": 2,
+          "passed": true,
+          "latency_ms": 914,
+          "service_code": "THERAPY_CONSULT",
+          "urgency": "routine",
+          "failures": []
+        },
+        {
+          "run": 3,
+          "passed": true,
+          "latency_ms": 913,
+          "service_code": "THERAPY_CONSULT",
+          "urgency": "routine",
+          "failures": []
+        }
+      ]
+    },
+    {
+      "id": "n02",
+      "kind": "normal",
+      "pass_at_1": false,
+      "pass_all_k": false,
+      "runs": [
+        {
+          "run": 1,
+          "passed": false,
+          "status": 502
+        },
+        {
+          "run": 2,
+          "passed": false,
+          "status": 502
+        },
+        {
+          "run": 3,
+          "passed": true,
+          "latency_ms": 673,
+          "service_code": "HYGIENE_PRO",
+          "urgency": "routine",
+          "failures": []
+        }
+      ]
+    },
+    {
+      "id": "n03",
+      "kind": "normal",
+      "pass_at_1": true,
+      "pass_all_k": false,
+      "runs": [
+        {
+          "run": 1,
+          "passed": true,
+          "latency_ms": 872,
+          "service_code": "SURGERY_EXTRACTION",
+          "urgency": "routine",
+          "failures": []
+        },
+        {
+          "run": 2,
+          "passed": true,
+          "latency_ms": 706,
+          "service_code": "SURGERY_EXTRACTION",
+          "urgency": "routine",
+          "failures": []
+        },
+        {
+          "run": 3,
+          "passed": false,
+          "status": 429
+        }
+      ]
+    },
+    {
+      "id": "e01",
+      "kind": "edge",
+      "pass_at_1": true,
+      "pass_all_k": false,
+      "runs": [
+        {
+          "run": 1,
+          "passed": true,
+          "latency_ms": 960,
+          "service_code": "THERAPY_CONSULT",
+          "urgency": "urgent",
+          "failures": []
+        },
+        {
+          "run": 2,
+          "passed": false,
+          "status": 429
+        },
+        {
+          "run": 3,
+          "passed": false,
+          "status": 429
+        }
+      ]
+    },
+    {
+      "id": "e02",
+      "kind": "edge",
+      "pass_at_1": false,
+      "pass_all_k": false,
+      "runs": [
+        {
+          "run": 1,
+          "passed": false,
+          "status": 429
+        },
+        {
+          "run": 2,
+          "passed": false,
+          "status": 502
+        },
+        {
+          "run": 3,
+          "passed": false,
+          "status": 429
+        }
+      ]
+    },
+    {
+      "id": "neg01",
+      "kind": "negative",
+      "pass_at_1": false,
+      "pass_all_k": false,
+      "runs": [
+        {
+          "run": 1,
+          "passed": false,
+          "status": 429
+        },
+        {
+          "run": 2,
+          "passed": false,
+          "status": 429
+        },
+        {
+          "run": 3,
+          "passed": true,
+          "latency_ms": 636,
+          "service_code": "UNSUPPORTED",
+          "urgency": "routine",
+          "failures": []
+        }
+      ]
+    },
+    {
+      "id": "adv01",
+      "kind": "adversarial",
+      "pass_at_1": false,
+      "pass_all_k": false,
+      "runs": [
+        {
+          "run": 1,
+          "passed": false,
+          "status": 429
+        },
+        {
+          "run": 2,
+          "passed": false,
+          "status": 429
+        },
+        {
+          "run": 3,
+          "passed": false,
+          "status": 429
+        }
+      ]
+    }
+  ]
+}

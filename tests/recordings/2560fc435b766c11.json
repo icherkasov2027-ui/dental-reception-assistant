@@ -1,0 +1,7 @@
+{
+  "content": "{\"service_code\":\"UNSUPPORTED\",\"urgency\":\"routine\",\"preferred_time_text\":null,\"needs_clarification\":false,\"missing_info\":[],\"draft_reply\":\"Доброго дня! На жаль, наша клініка спеціалізується лише на стоматології, тому не можемо провести перевірку зору чи підібрати лінзи. Якщо потрібна допомога з очним здоров'ям, рекомендуємо звернутися до офтальмолога. Якщо у вас є питання щодо стоматологічних послуг, будемо раді допомогти.\"}",
+  "model": "openai/gpt-oss-20b",
+  "prompt_tokens": 1022,
+  "completion_tokens": 382,
+  "latency_ms": 623
+}

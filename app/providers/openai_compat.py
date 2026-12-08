@@ -63,9 +63,10 @@ class OpenAICompatProvider(BaseProvider):
                 status_code=503,
             )
         if response.status_code >= 400:
+            detail = response.text[:200]
             raise ProviderError(
                 kind="invalid_output",
-                message=f"Провайдер відхилив запит зі статусом {response.status_code}.",
+                message=f"Провайдер відхилив запит ({response.status_code}): {detail}",
                 retryable=False,
                 status_code=502,
             )

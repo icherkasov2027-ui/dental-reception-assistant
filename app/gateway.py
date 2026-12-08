@@ -1,7 +1,9 @@
+from pathlib import Path
 from app.models import ProviderRequest, ProviderResponse
 from app.providers.base import BaseProvider
 from app.providers.mock import MockProvider
 from app.providers.openai_compat import OpenAICompatProvider
+from app.providers.recorded import RecordedProvider, recording_key_for_request
 from app.settings import Settings
 from app.telemetry import log_event
 
@@ -14,6 +16,8 @@ class LLMGateway:
     def _build_provider(self) -> BaseProvider:
         if self.settings.llm_provider == "mock":
             return MockProvider(self.settings)
+        if self.settings.llm_provider == "recorded":
+            return RecordedProvider(self.settings)
         return OpenAICompatProvider(self.settings)
 
     def complete(self, request: ProviderRequest) -> tuple[ProviderResponse, str]:
@@ -25,7 +29,21 @@ class LLMGateway:
             model=request.model,
         )
         response = self.provider.generate(request)
-        provider_kind = "mock" if self.provider.name == "mock" else "main"
+
+        if self.settings.record_responses and self.provider.name == "openai_compat":
+            rec_dir = Path(self.settings.recordings_dir)
+            rec_dir.mkdir(parents=True, exist_ok=True)
+            key = recording_key_for_request(request)
+            (rec_dir / f"{key}.json").write_text(
+                response.model_dump_json(indent=2),
+                encoding="utf-8",
+            )
+
+        if self.provider.name in ("mock", "recorded"):
+            provider_kind = self.provider.name
+        else:
+            provider_kind = "main"
+
         log_event(
             self.settings,
             layer="gateway",

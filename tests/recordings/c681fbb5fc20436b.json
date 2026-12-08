@@ -1,0 +1,7 @@
+{
+  "content": "{\"service_code\":\"THERAPY_CONSULT\",\"urgency\":\"routine\",\"preferred_time_text\":\"у четвер після 18:00\",\"needs_clarification\":false,\"missing_info\":[],\"draft_reply\":\"Доброго дня! Дякуємо за звернення. Ми можемо записати вас на консультацію терапевта 10 грудня 2026 року після 18:00. Будь ласка, підтвердьте, чи зручно вам це, і ми підтвердимо запис.\"}",
+  "model": "openai/gpt-oss-20b",
+  "prompt_tokens": 1038,
+  "completion_tokens": 403,
+  "latency_ms": 693
+}
