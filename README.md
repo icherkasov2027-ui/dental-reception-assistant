@@ -7,3 +7,13 @@ AI-асистент адміністратора стоматологічної 
 - `docs/backlog.md` — план розробки за етапами ПР14–ПР20, відсортований за ризиком.
 - `eval/cases.json` — початковий набір прикладів для оцінювання якості моделі.
 - `AI_USAGE.md` — журнал використання AI-інструментів під час розробки.
+
+## Запуск проєкту (ПР14)
+
+    python3 -m venv .venv
+    source .venv/bin/activate
+    pip install -r requirements.txt
+    cp .env.example .env
+    uvicorn app.main:app --reload
+
+Перевірка стану: GET http://127.0.0.1:8000/api/health, інтерфейс: http://127.0.0.1:8000/, тести: pytest.
