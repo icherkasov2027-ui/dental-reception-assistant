@@ -73,6 +73,19 @@ class Storage:
                 )
                 """
             )
+            slot_cols = {
+                row["name"] for row in conn.execute("PRAGMA table_info(slots)").fetchall()
+            }
+            if "booked_by_request_id" not in slot_cols:
+                conn.execute("ALTER TABLE slots ADD COLUMN booked_by_request_id TEXT")
+
+            req_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(triage_requests)").fetchall()
+            }
+            if "booked_slot_id" not in req_cols:
+                conn.execute("ALTER TABLE triage_requests ADD COLUMN booked_slot_id TEXT")
+
             count = conn.execute("SELECT COUNT(*) FROM services").fetchone()[0]
             if count == 0:
                 conn.executemany(
