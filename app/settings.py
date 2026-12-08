@@ -26,7 +26,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    llm_provider: Literal["mock", "openai_compat"] = "mock"
+    llm_provider: Literal["mock", "openai_compat", "recorded"] = "mock"
     llm_model: str = Field(default="gemini-2.5-flash", min_length=1)
     llm_base_url: str = Field(
         default="https://generativelanguage.googleapis.com/v1beta/openai/",
@@ -37,6 +37,7 @@ class Settings(BaseSettings):
 
     db_path: str = Field(default="data/clinic.db", min_length=1)
     log_file: str = Field(default="logs/app.jsonl", min_length=1)
+    recordings_dir: str = Field(default="tests/recordings", min_length=1)
     app_version: str = ""
 
     mock_delay_ms: int = Field(default=0, ge=0)
@@ -47,8 +48,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_provider_requirements(self) -> "Settings":
-        if self.llm_provider != "mock" and not self.llm_api_key.get_secret_value().strip():
-            raise ValueError("LLM_API_KEY must be set when LLM_PROVIDER is not 'mock'")
+        if self.llm_provider == "openai_compat" and not self.llm_api_key.get_secret_value().strip():
+            raise ValueError("LLM_API_KEY must be set when LLM_PROVIDER is 'openai_compat'")
         if not self.app_version.strip():
             self.app_version = _detect_git_version()
         return self
