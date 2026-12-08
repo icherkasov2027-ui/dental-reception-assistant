@@ -1,0 +1,93 @@
+{
+  "kb_chunks": 8,
+  "total_queries": 8,
+  "top_k": 3,
+  "hit_at_3_pct": 100.0,
+  "mrr": 1.0,
+  "latency_p50_us": 46,
+  "cases": [
+    {
+      "id": "rag_01",
+      "expected": "preparation_rules#s1",
+      "retrieved": [
+        "preparation_rules#s1",
+        "preparation_rules#s3",
+        "preparation_rules#s2"
+      ],
+      "hit": true,
+      "latency_us": 657
+    },
+    {
+      "id": "rag_02",
+      "expected": "preparation_rules#s2",
+      "retrieved": [
+        "preparation_rules#s2",
+        "services_guide#s2",
+        "preparation_rules#s1"
+      ],
+      "hit": true,
+      "latency_us": 48
+    },
+    {
+      "id": "rag_03",
+      "expected": "preparation_rules#s3",
+      "retrieved": [
+        "preparation_rules#s3",
+        "preparation_rules#s2"
+      ],
+      "hit": true,
+      "latency_us": 44
+    },
+    {
+      "id": "rag_04",
+      "expected": "clinic_regulations#s1",
+      "retrieved": [
+        "clinic_regulations#s1"
+      ],
+      "hit": true,
+      "latency_us": 39
+    },
+    {
+      "id": "rag_05",
+      "expected": "clinic_regulations#s2",
+      "retrieved": [
+        "clinic_regulations#s2",
+        "preparation_rules#s1",
+        "clinic_regulations#s3"
+      ],
+      "hit": true,
+      "latency_us": 49
+    },
+    {
+      "id": "rag_06",
+      "expected": "clinic_regulations#s3",
+      "retrieved": [
+        "clinic_regulations#s3",
+        "services_guide#s1"
+      ],
+      "hit": true,
+      "latency_us": 47
+    },
+    {
+      "id": "rag_07",
+      "expected": "services_guide#s1",
+      "retrieved": [
+        "services_guide#s1",
+        "preparation_rules#s1",
+        "clinic_regulations#s2"
+      ],
+      "hit": true,
+      "latency_us": 45
+    },
+    {
+      "id": "rag_08",
+      "expected": "services_guide#s2",
+      "retrieved": [
+        "services_guide#s2",
+        "services_guide#s1"
+      ],
+      "hit": true,
+      "latency_us": 42
+    }
+  ]
+}

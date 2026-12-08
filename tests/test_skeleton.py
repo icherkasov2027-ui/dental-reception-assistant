@@ -30,7 +30,7 @@ def test_health_endpoint_returns_active_config(tmp_path: Path) -> None:
     assert body["provider"] == "mock"
     assert body["mode"] == "mock"
     assert body["storage"] == "ok"
-    assert body["extra"] == {"rag": "not_loaded"}
+    assert body["extra"] == {"rag": "ready"}
 
 
 def test_triage_and_confirm_traverses_all_layers_with_same_request_id(tmp_path: Path) -> None:

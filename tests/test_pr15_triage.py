@@ -56,7 +56,7 @@ def test_validation_retries_once_when_model_leaks_price(tmp_path: Path) -> None:
     gateway.provider = fake_provider
 
     orchestrator = TriageOrchestrator(settings, gateway)
-    extraction, _ = orchestrator.run_triage("Болить нижній зуб зліва.")
+    extraction, _, _ = orchestrator.run_triage("Болить нижній зуб зліва.")
 
     assert fake_provider.calls == 2
     assert "500 грн" not in extraction.draft_reply
