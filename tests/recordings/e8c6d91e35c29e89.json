@@ -3,5 +3,5 @@
   "model": "openai/gpt-oss-20b",
   "prompt_tokens": 1038,
   "completion_tokens": 449,
-  "latency_ms": 729
+  "latency_ms": 822
 }

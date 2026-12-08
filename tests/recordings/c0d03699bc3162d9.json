@@ -1,0 +1,7 @@
+{
+  "content": "{\"service_code\":\"UNSUPPORTED\",\"urgency\":\"routine\",\"preferred_time_text\":null,\"needs_clarification\":true,\"missing_info\":[\"потрібно уточнити, яку саме послугу плануєте записати\",\"потрібно уточнити бажану дату та час\"],\"draft_reply\":\"Дякуємо за звернення. Щоб організувати запис, будь ласка, уточніть, яку саме послугу ви плануєте пройти, а також бажану дату та час. Ми з радістю допоможемо вам знайти зручний час.\"}",
+  "model": "openai/gpt-oss-20b",
+  "prompt_tokens": 1018,
+  "completion_tokens": 660,
+  "latency_ms": 850
+}
