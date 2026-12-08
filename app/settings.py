@@ -34,12 +34,16 @@ class Settings(BaseSettings):
     )
     llm_api_key: SecretStr = SecretStr("")
     llm_timeout_s: float = Field(default=10.0, gt=0)
+    llm_max_retries: int = Field(default=2, ge=0, le=5)
+    llm_retry_backoff_s: float = Field(default=0.4, ge=0.0, le=10.0)
+    llm_fallback_to_mock: bool = False
 
     db_path: str = Field(default="data/clinic.db", min_length=1)
     log_file: str = Field(default="logs/app.jsonl", min_length=1)
     recordings_dir: str = Field(default="tests/recordings", min_length=1)
     kb_dir: str = Field(default="kb", min_length=1)
     rag_top_k: int = Field(default=3, ge=1, le=5)
+    rate_limit_per_min: int = Field(default=60, ge=1, le=1000)
     record_responses: bool = False
     app_version: str = ""
 

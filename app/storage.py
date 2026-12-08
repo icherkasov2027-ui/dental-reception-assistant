@@ -1,6 +1,6 @@
 import sqlite3
 from pathlib import Path
-from app.models import RequestStatus, ServiceCode, SlotItem, TriageResponse
+from app.models import RequestStatus, SlotItem, TriageResponse
 from app.providers.base import ProviderError
 from app.settings import Settings
 from app.telemetry import log_event
@@ -31,12 +31,15 @@ class Storage:
         self.init_db()
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path)
+        conn = sqlite3.connect(self.db_path, timeout=10.0, isolation_level=None)
         conn.row_factory = sqlite3.Row
         return conn
 
     def init_db(self) -> None:
-        with self._connect() as conn:
+        conn = self._connect()
+        try:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute("BEGIN IMMEDIATE;")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS services (
@@ -54,7 +57,8 @@ class Storage:
                     service_code TEXT NOT NULL,
                     doctor TEXT NOT NULL,
                     start_at TEXT NOT NULL,
-                    is_booked INTEGER NOT NULL DEFAULT 0
+                    is_booked INTEGER NOT NULL DEFAULT 0,
+                    booked_by_request_id TEXT
                 )
                 """
             )
@@ -64,6 +68,7 @@ class Storage:
                     request_id TEXT PRIMARY KEY,
                     status TEXT NOT NULL,
                     raw_message TEXT NOT NULL,
+                    booked_slot_id TEXT,
                     payload_json TEXT NOT NULL
                 )
                 """
@@ -78,22 +83,34 @@ class Storage:
                     "INSERT INTO slots (slot_id, service_code, doctor, start_at, is_booked) VALUES (?, ?, ?, ?, ?)",
                     DEFAULT_SLOTS,
                 )
+            conn.execute("COMMIT;")
+        except Exception:
+            conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
 
     def check_health(self) -> bool:
         try:
-            with self._connect() as conn:
+            conn = self._connect()
+            try:
                 conn.execute("SELECT 1").fetchone()
+            finally:
+                conn.close()
             return True
         except Exception:
             return False
 
     def get_service(self, service_code: str) -> dict | None:
-        with self._connect() as conn:
+        conn = self._connect()
+        try:
             row = conn.execute(
                 "SELECT service_code, title, price_uah, duration_min FROM services WHERE service_code = ?",
                 (service_code,),
             ).fetchone()
-        return dict(row) if row else None
+            return dict(row) if row else None
+        finally:
+            conn.close()
 
     def get_available_slots(
         self,
@@ -107,7 +124,8 @@ class Storage:
             event="query_available_slots",
             service_code=service_code,
         )
-        with self._connect() as conn:
+        conn = self._connect()
+        try:
             rows = []
             if preferred_date:
                 rows = conn.execute(
@@ -131,10 +149,12 @@ class Storage:
                     """,
                     (service_code, limit),
                 ).fetchall()
-        return [
-            SlotItem(slot_id=r["slot_id"], doctor=r["doctor"], start_at=r["start_at"])
-            for r in rows
-        ]
+            return [
+                SlotItem(slot_id=r["slot_id"], doctor=r["doctor"], start_at=r["start_at"])
+                for r in rows
+            ]
+        finally:
+            conn.close()
 
     def save_triage_request(self, response: TriageResponse, raw_message: str) -> None:
         log_event(
@@ -143,7 +163,9 @@ class Storage:
             event="save_triage_request",
             status=response.status.value,
         )
-        with self._connect() as conn:
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
             conn.execute(
                 """
                 INSERT INTO triage_requests (request_id, status, raw_message, payload_json)
@@ -156,6 +178,12 @@ class Storage:
                     response.model_dump_json(),
                 ),
             )
+            conn.execute("COMMIT;")
+        except Exception:
+            conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
 
     def confirm_booking(
         self,
@@ -170,22 +198,34 @@ class Storage:
             target_request_id=request_id,
             slot_id=slot_id,
         )
-        with self._connect() as conn:
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
             req_row = conn.execute(
-                "SELECT status, payload_json FROM triage_requests WHERE request_id = ?",
+                "SELECT status, booked_slot_id, payload_json FROM triage_requests WHERE request_id = ?",
                 (request_id,),
             ).fetchone()
             if not req_row:
+                conn.execute("ROLLBACK;")
                 raise ProviderError(
                     kind="not_found",
                     message="Звернення з таким request_id не знайдено.",
                     retryable=False,
                     status_code=404,
                 )
+
+            existing_response = TriageResponse.model_validate_json(req_row["payload_json"])
             if req_row["status"] == RequestStatus.CONFIRMED.value:
+                if (
+                    req_row["booked_slot_id"] == slot_id
+                    and existing_response.draft_reply == final_reply
+                ):
+                    conn.execute("COMMIT;")
+                    return existing_response
+                conn.execute("ROLLBACK;")
                 raise ProviderError(
                     kind="conflict",
-                    message="Запис за цим зверненням уже підтверджено.",
+                    message="Запис за цим зверненням уже підтверджено на інший слот або з іншим текстом.",
                     retryable=False,
                     status_code=409,
                 )
@@ -195,6 +235,7 @@ class Storage:
                 (slot_id,),
             ).fetchone()
             if not slot_row:
+                conn.execute("ROLLBACK;")
                 raise ProviderError(
                     kind="not_found",
                     message="Обраний слот у розкладі не знайдено.",
@@ -202,6 +243,20 @@ class Storage:
                     status_code=404,
                 )
             if slot_row["is_booked"] == 1:
+                conn.execute("ROLLBACK;")
+                raise ProviderError(
+                    kind="conflict",
+                    message="Обраний слот уже заброньовано іншим пацієнтом.",
+                    retryable=False,
+                    status_code=409,
+                )
+
+            updated = conn.execute(
+                "UPDATE slots SET is_booked = 1, booked_by_request_id = ? WHERE slot_id = ? AND is_booked = 0",
+                (request_id, slot_id),
+            )
+            if updated.rowcount == 0:
+                conn.execute("ROLLBACK;")
                 raise ProviderError(
                     kind="conflict",
                     message="Обраний слот уже заброньовано.",
@@ -209,19 +264,23 @@ class Storage:
                     status_code=409,
                 )
 
+            existing_response.status = RequestStatus.CONFIRMED
+            existing_response.draft_reply = final_reply
             conn.execute(
-                "UPDATE slots SET is_booked = 1 WHERE slot_id = ?",
-                (slot_id,),
-            )
-            response = TriageResponse.model_validate_json(req_row["payload_json"])
-            response.status = RequestStatus.CONFIRMED
-            response.draft_reply = final_reply
-            conn.execute(
-                "UPDATE triage_requests SET status = ?, payload_json = ? WHERE request_id = ?",
+                "UPDATE triage_requests SET status = ?, booked_slot_id = ?, payload_json = ? WHERE request_id = ?",
                 (
                     RequestStatus.CONFIRMED.value,
-                    response.model_dump_json(),
+                    slot_id,
+                    existing_response.model_dump_json(),
                     request_id,
                 ),
             )
-        return response
+            conn.execute("COMMIT;")
+            return existing_response
+        except ProviderError:
+            raise
+        except Exception:
+            conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()

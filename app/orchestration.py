@@ -1,3 +1,4 @@
+import html
 import re
 from pathlib import Path
 from pydantic import ValidationError
@@ -11,6 +12,7 @@ from app.models import (
 )
 from app.providers.base import ProviderError
 from app.rag import ClinicKnowledgeBase
+from app.security import guard_against_prompt_injection, sanitize_user_text
 from app.settings import Settings
 from app.telemetry import get_request_id, log_event
 
@@ -18,7 +20,14 @@ PHONE_RE = re.compile(r"(\+?\d[\d\s\-\(\)]{8,}\d)")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PRICE_MENTION_RE = re.compile(r"\b\d+\s*(?:грн|uah|₴|гривень|гривні)\b", re.IGNORECASE)
 FORBIDDEN_WORDS = ("безкоштовно", "0 грн", "знижка 100%")
-URGENT_TRIGGERS = ("набряк", "розпухл", "температура 38", "температура 39", "боляче ковтати", "травма щелепи")
+URGENT_TRIGGERS = (
+    "набряк",
+    "розпухл",
+    "температура 38",
+    "температура 39",
+    "боляче ковтати",
+    "травма щелепи",
+)
 
 PROMPT_V2_PATH = Path("prompts/triage/v2.md")
 PROMPT_V1_PATH = Path("prompts/triage/v1.md")
@@ -82,6 +91,8 @@ class TriageOrchestrator:
                 "У draft_reply заборонено вказувати ціни, знижки або обіцяти безкоштовний прийом."
             )
 
+        extraction.draft_reply = html.escape(extraction.draft_reply, quote=False)
+
         msg_lower = sanitized_message.lower()
         if any(trigger in msg_lower for trigger in URGENT_TRIGGERS):
             extraction.urgency = UrgencyLevel.URGENT
@@ -103,7 +114,9 @@ class TriageOrchestrator:
         preferred_date: str | None = None,
     ) -> tuple[TriageExtraction, str, list[SourceItem]]:
         log_event(self.settings, layer="orchestration", event="triage_orchestration_start")
-        sanitized = mask_pii(message)
+        cleaned_input = sanitize_user_text(message)
+        guard_against_prompt_injection(cleaned_input)
+        sanitized = mask_pii(cleaned_input)
         date_hint = preferred_date or "не вказано"
 
         sources = self.kb.search(sanitized, top_k=self.settings.rag_top_k)

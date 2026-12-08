@@ -1,4 +1,5 @@
 import time
+from collections import defaultdict, deque
 from uuid import uuid4
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -30,6 +31,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     kb = ClinicKnowledgeBase(settings.kb_dir)
     orchestrator = TriageOrchestrator(settings, gateway, kb=kb)
     triage_service = TriageService(settings, storage, orchestrator)
+    request_buckets: dict[str, deque[float]] = defaultdict(deque)
 
     application = FastAPI(
         title="Dental Reception Assistant",
@@ -41,6 +43,27 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         incoming_id = request.headers.get("X-Request-ID", "").strip()
         req_id = incoming_id or f"req_{uuid4().hex[:12]}"
         set_request_id(req_id)
+
+        if request.url.path == "/api/triage" and request.method == "POST":
+            client_ip = request.client.host if request.client else "local"
+            now = time.monotonic()
+            bucket = request_buckets[client_ip]
+            while bucket and now - bucket[0] > 60.0:
+                bucket.popleft()
+            if len(bucket) >= settings.rate_limit_per_min:
+                payload = ErrorResponse(
+                    error=ErrorDetail(
+                        kind="rate_limit",
+                        message="Перевищено ліміт запитів на хвилину. Спробуйте пізніше.",
+                        retryable=True,
+                        request_id=req_id,
+                    )
+                )
+                resp = JSONResponse(status_code=429, content=payload.model_dump())
+                resp.headers["X-Request-ID"] = req_id
+                return resp
+            bucket.append(now)
+
         log_event(
             settings,
             layer="controller",
